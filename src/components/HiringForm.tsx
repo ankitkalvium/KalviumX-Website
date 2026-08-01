@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Image from "next/image";
+import Spinner from "@/components/ui/Spinner";
 import type { DealRecord, DealRound } from "@/lib/repo/deals";
 
 export default function HiringForm({ deal }: { deal: DealRecord }) {
@@ -228,9 +229,11 @@ export default function HiringForm({ deal }: { deal: DealRecord }) {
           <button
             type="button"
             disabled={busy}
+            aria-busy={busy}
             onClick={() => void submit()}
-            className="h-12 rounded-lg bg-red text-sm font-extrabold text-white disabled:opacity-50"
+            className="inline-flex h-12 items-center justify-center gap-2 rounded-lg bg-red text-sm font-extrabold text-white disabled:opacity-50"
           >
+            {busy ? <Spinner /> : null}
             {busy ? "Submitting..." : submitted ? "Update details" : "Submit"}
           </button>
         </div>

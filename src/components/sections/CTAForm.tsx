@@ -2,6 +2,7 @@
 
 import { useState, useRef, type FormEvent } from "react";
 import posthog from "posthog-js";
+import Spinner from "@/components/ui/Spinner";
 import { roleOptions } from "@/lib/data";
 
 interface FormFields {
@@ -108,6 +109,18 @@ export default function CTAForm({ source = "website" }: CTAFormProps) {
           A program lead will map the right KalviumX talent for your brief and follow up
           same working day.
         </p>
+        {/* Returns to the form in place, no navigation. Field values are kept
+            so another role can be sent without retyping the contact details. */}
+        <button
+          type="button"
+          onClick={() => {
+            setStatus("idle");
+            setServerError("");
+          }}
+          className="mt-5 text-sm font-extrabold text-red hover:text-ink transition-colors"
+        >
+          ← Go back to the form
+        </button>
       </div>
     );
   }
@@ -203,9 +216,11 @@ export default function CTAForm({ source = "website" }: CTAFormProps) {
       <button
         type="submit"
         disabled={status === "sending"}
-        className="w-full mt-3.5 h-[46px] bg-red text-white rounded-sm text-[15px] font-black hover:bg-ink transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+        aria-busy={status === "sending"}
+        className="w-full mt-3.5 h-[46px] bg-red text-white rounded-sm text-[15px] font-black hover:bg-ink transition-colors disabled:opacity-60 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2"
       >
-        {status === "sending" ? "Sending…" : "Get Shortlist"}
+        {status === "sending" ? <Spinner /> : null}
+        {status === "sending" ? "Sending..." : "Get Shortlist"}
       </button>
       <div className="flex justify-center items-center gap-1.5 mt-3 text-xs text-[#777]">
         We respect your privacy. No spam, ever.

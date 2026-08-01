@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useEffectEvent, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
+import Spinner from "@/components/ui/Spinner";
 import { validateWorkEmail } from "@/lib/lead-validation";
 import type {
   BookingDetails,
@@ -526,8 +527,10 @@ export default function KalChatWidget() {
               <button
                 type="submit"
                 disabled={busy}
-                className="min-h-12 w-full rounded-lg bg-red px-5 text-sm font-extrabold text-white hover:bg-red-dark disabled:opacity-50"
+                aria-busy={busy}
+                className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-red px-5 text-sm font-extrabold text-white hover:bg-red-dark disabled:opacity-50"
               >
+                {busy ? <Spinner /> : null}
                 {busy ? "Saving..." : "Let’s map it"}
               </button>
               <p className="mt-3 text-center text-[11px] leading-4 text-muted">
@@ -574,8 +577,10 @@ export default function KalChatWidget() {
                         type="button"
                         onClick={() => void confirmCompany(true)}
                         disabled={busy}
-                        className="h-12 rounded-lg bg-red text-sm font-extrabold text-white"
+                        aria-busy={busy}
+                        className="inline-flex h-12 items-center justify-center gap-2 rounded-lg bg-red text-sm font-extrabold text-white disabled:opacity-50"
                       >
+                        {busy ? <Spinner /> : null}
                         Yes, that’s right
                       </button>
                       <input
@@ -588,8 +593,10 @@ export default function KalChatWidget() {
                         type="button"
                         onClick={() => void confirmCompany(false)}
                         disabled={busy || !companyCorrection.trim()}
-                        className="h-11 rounded-lg border-2 border-ink text-sm font-extrabold disabled:opacity-40"
+                        aria-busy={busy}
+                        className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border-2 border-ink text-sm font-extrabold disabled:opacity-40"
                       >
+                        {busy ? <Spinner /> : null}
                         Use this company
                       </button>
                     </div>
@@ -611,6 +618,7 @@ export default function KalChatWidget() {
                       ))}
                     </div>
                     <ContinueButton
+                      busy={busy}
                       disabled={!draft.headcount || busy}
                       onClick={() =>
                         void advance({
@@ -660,6 +668,7 @@ export default function KalChatWidget() {
                       className="mt-2 w-full resize-none rounded-lg border-2 border-line px-3 py-2 text-[13px] outline-none focus:border-red"
                     />
                     <ContinueButton
+                      busy={busy}
                       disabled={!draft.roles?.length || !draft.skills?.trim() || busy}
                       onClick={() =>
                         void advance({
@@ -696,6 +705,7 @@ export default function KalChatWidget() {
                       onChange={(value) => setDraft((current) => ({ ...current, interviewGaps: value }))}
                     />
                     <ContinueButton
+                      busy={busy}
                       disabled={!draft.expectations?.trim() || !draft.dealbreakers?.trim() || busy}
                       onClick={() =>
                         void advance({
@@ -741,6 +751,7 @@ export default function KalChatWidget() {
                       />
                     ) : null}
                     <ContinueButton
+                      busy={busy}
                       disabled={
                         !draft.readinessPreference ||
                         (draft.readinessPreference === "Add our own expectation" && !customReadiness.trim()) ||
@@ -820,6 +831,7 @@ export default function KalChatWidget() {
                       </>
                     ) : null}
                     <ContinueButton
+                      busy={busy}
                       label={busy ? "Preparing..." : "Show my summary"}
                       disabled={
                         !draft.compensationType ||
@@ -925,18 +937,22 @@ function ContinueButton({
   onClick,
   disabled,
   label = "Continue",
+  busy = false,
 }: {
   onClick: () => void;
   disabled: boolean;
   label?: string;
+  busy?: boolean;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="mt-4 h-11 w-full rounded-lg bg-red text-sm font-extrabold text-white disabled:cursor-not-allowed disabled:opacity-40"
+      aria-busy={busy}
+      className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-red text-sm font-extrabold text-white disabled:cursor-not-allowed disabled:opacity-40"
     >
+      {busy ? <Spinner /> : null}
       {label}
     </button>
   );
@@ -1026,8 +1042,10 @@ function Summary({
           type="button"
           onClick={onConfirm}
           disabled={busy}
-          className="h-11 flex-[1.25] rounded-lg bg-red text-sm font-extrabold text-white disabled:opacity-50"
+          aria-busy={busy}
+          className="inline-flex h-11 flex-[1.25] items-center justify-center gap-2 rounded-lg bg-red text-sm font-extrabold text-white disabled:opacity-50"
         >
+          {busy ? <Spinner /> : null}
           {busy ? "Confirming..." : "Confirm this requirement"}
         </button>
       </div>
