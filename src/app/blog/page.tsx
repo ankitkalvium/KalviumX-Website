@@ -6,9 +6,7 @@ import { BLOG_ENABLED } from "@/lib/blog-enabled";
 import Button from "@/components/ui/Button";
 import SectionHeading from "@/components/ui/SectionHeading";
 import { getAllPosts } from "@/lib/repo/posts";
-
-// x.kalvium.com is an unrelated WordPress site, not this project.
-const SITE_URL = "https://kalvium-x-website.vercel.app";
+import { SITE_URL } from "@/lib/site-url";
 
 export const revalidate = 60;
 

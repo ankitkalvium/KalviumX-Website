@@ -1,8 +1,6 @@
 import type { MetadataRoute } from "next";
 import { roles, caseStudies } from "@/lib/data";
-
-// x.kalvium.com is an unrelated WordPress site, not this project.
-const SITE_URL = "https://kalvium-x-website.vercel.app";
+import { SITE_URL } from "@/lib/site-url";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticPages = [

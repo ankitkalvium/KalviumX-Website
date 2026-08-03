@@ -3,9 +3,7 @@ import Link from "next/link";
 import Button from "@/components/ui/Button";
 import CaseStudyVisual from "@/components/sections/CaseStudyVisual";
 import { caseStudies } from "@/lib/data";
-
-// x.kalvium.com is an unrelated WordPress site, not this project.
-const SITE_URL = "https://kalvium-x-website.vercel.app";
+import { SITE_URL } from "@/lib/site-url";
 
 export const metadata: Metadata = {
   title: "Engineering Intern Deployment Results",
