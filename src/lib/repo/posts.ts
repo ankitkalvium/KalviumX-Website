@@ -1,4 +1,5 @@
 import { appendRow, deleteRowsByColValue, ensureTab, findRow, readAllRows, updateRow } from "./_sheets";
+import { nowIST } from "@/lib/ist-time";
 
 export interface SimpleBlock {
   type: "h2" | "h3" | "p" | "blockquote" | "bullet-list" | "number-list";
@@ -100,7 +101,7 @@ function toRow(r: PostRecord): string[] {
 export async function getAllPosts(): Promise<PostRecord[]> {
   await ready();
   const rows = await readAllRows(TAB);
-  const now = new Date().toISOString();
+  const now = nowIST();
   return rows.slice(1)
     .filter((r) => r[C.id] && r[C.slug] && r[C.published] === "true" && (r[C.publishedAt] ?? "") <= now)
     .map(toRecord)
@@ -142,7 +143,7 @@ export async function upsertPost(input: {
   scripts?: ExtractedScript[]; body?: SimpleBlock[];
 }): Promise<PostRecord> {
   await ready();
-  const now = new Date().toISOString();
+  const now = nowIST();
   const found = await findRow(TAB, C.id, input.id);
   const record: PostRecord = {
     id: input.id, slug: input.slug, title: input.title, excerpt: input.excerpt,
@@ -164,7 +165,7 @@ export async function updatePostPublished(id: string, published: boolean): Promi
   await ready();
   const found = await findRow(TAB, C.id, id);
   if (!found) return null;
-  const updated = { ...toRecord(found.row), published, updatedAt: new Date().toISOString() };
+  const updated = { ...toRecord(found.row), published, updatedAt: nowIST() };
   await updateRow(TAB, found.rowNum, toRow(updated));
   return updated;
 }

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { nowIST } from '@/lib/ist-time';
 import { runTickerPipeline } from '@/lib/ticker-agent';
 
 export async function GET(request: Request) {
@@ -8,5 +9,5 @@ export async function GET(request: Request) {
   }
 
   const items = await runTickerPipeline();
-  return NextResponse.json({ ok: true, count: items.length, items, ts: new Date().toISOString() });
+  return NextResponse.json({ ok: true, count: items.length, items, ts: nowIST() });
 }

@@ -1,4 +1,5 @@
 import { appendRow, deleteRowsByColValue, ensureTab, findRow, readAllRows, updateRow } from "./_sheets";
+import { nowIST } from "@/lib/ist-time";
 import type { LeadRecord, LeadStatus } from "@/lib/lead-types";
 
 export type { LeadRecord, LeadStatus };
@@ -26,7 +27,7 @@ function toRecord(row: string[]): LeadRecord {
     source: row[C.source] ?? "website",
     status: (row[C.status] as LeadStatus) ?? "new",
     zohoId: row[C.zohoId] || null,
-    createdAt: row[C.createdAt] ?? new Date().toISOString(),
+    createdAt: row[C.createdAt] ?? nowIST(),
   };
 }
 
@@ -44,7 +45,7 @@ export async function insertLead(input: {
     firstName: input.firstName, lastName: input.lastName, email: input.email,
     company: input.company, role: input.role, brief: input.brief,
     source: input.source, status: "new", zohoId: input.zohoId ?? null,
-    createdAt: new Date().toISOString(),
+    createdAt: nowIST(),
   };
   await appendRow(TAB, toRow(record));
   return record;

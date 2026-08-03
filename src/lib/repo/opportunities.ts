@@ -1,4 +1,5 @@
 import { appendRow, deleteRowsByColValue, ensureTab, findRow, readAllRows, updateRow } from "./_sheets";
+import { nowIST, toISTString } from "@/lib/ist-time";
 import type { BookingDetails, ChatMessage, JourneyStatus, OpportunityDraft, OpportunityRecord } from "@/lib/opportunity-types";
 
 export type { BookingDetails, ChatMessage, JourneyStatus, OpportunityDraft, OpportunityRecord };
@@ -69,7 +70,7 @@ function toRow(r: OpportunityRecord, ip?: string): string[] {
 
 export async function startOpportunity(data: OpportunityDraft, transcript: ChatMessage[], ip?: string): Promise<OpportunityRecord> {
   await ready();
-  const now = new Date().toISOString();
+  const now = nowIST();
   const record: OpportunityRecord = {
     id: crypto.randomUUID(), status: "pending",
     companyName: data.companyName ?? "", roleTitle: "",
@@ -92,7 +93,7 @@ export async function updateOpportunityJourney(input: {
   const found = await findRow(TAB, C.id, input.id);
   if (!found) return null;
   const existing = toRecord(found.row);
-  const now = new Date().toISOString();
+  const now = nowIST();
   const intentLevel =
     input.journeyStatus === "meeting_booked" ? "booked"
     : input.journeyStatus === "requirement_confirmed" ? "confirmed"
@@ -136,7 +137,7 @@ export async function getLatestOpportunityForEmail(email: string): Promise<Oppor
 export async function getLatestOpportunityForIp(ip: string): Promise<OpportunityRecord | null> {
   if (!ip || ip === "local" || ip === "unknown") return null;
   await ready();
-  const cutoff = new Date(Date.now() - IP_RESUME_WINDOW_MS).toISOString();
+  const cutoff = toISTString(new Date(Date.now() - IP_RESUME_WINDOW_MS));
   const rows = await readAllRows(TAB);
   const matching = rows.slice(1)
     .filter((r) => r[C.ip] === ip && (r[C.updatedAt] ?? "") >= cutoff)
@@ -161,7 +162,7 @@ export async function updateOpportunityStatus(
   await ready();
   const found = await findRow(TAB, C.id, id);
   if (!found) return null;
-  const now = new Date().toISOString();
+  const now = nowIST();
   const updated: OpportunityRecord = {
     ...toRecord(found.row),
     status, reviewedBy: reviewer, reviewedAt: now,

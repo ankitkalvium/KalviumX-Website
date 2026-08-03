@@ -1,3 +1,5 @@
+import { nowIST } from "@/lib/ist-time";
+
 function extractTag(html: string, tag: string): string {
   const match = html.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`, "i"));
   return match ? match[1] : "";
@@ -119,7 +121,7 @@ export function buildPostFromHtml(html: string, customSlug?: string): PostFromHt
     slug,
     excerpt,
     authorName: "KalviumX Team",
-    publishedAt: new Date().toISOString(),
+    publishedAt: nowIST(),
     fullPageHtml,
     customStyles,
     scripts,

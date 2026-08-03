@@ -1,4 +1,5 @@
 import { appendRow, ensureTab, readAllRows, updateRow } from "./_sheets";
+import { nowIST } from "@/lib/ist-time";
 
 export type MeetingStatus = "upcoming" | "rescheduled" | "cancelled" | "no_show" | "completed";
 
@@ -51,7 +52,7 @@ export async function upsertMeeting(input: {
   inboundId: string | null; raw: Record<string, unknown>;
 }): Promise<MeetingRecord> {
   await ready();
-  const now = new Date().toISOString();
+  const now = nowIST();
   const rows = await readAllRows(TAB);
 
   for (let i = 1; i < rows.length; i++) {

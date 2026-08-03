@@ -1,4 +1,5 @@
 import { appendRow, deleteRow, deleteRowsByColValue, ensureTab, findRow, readAllRows, updateRow } from "./_sheets";
+import { nowIST } from "@/lib/ist-time";
 
 export type StudentStatus = "eligible" | "placed" | "inactive";
 export type StudentSource = "manual" | "sheet";
@@ -103,7 +104,7 @@ function toRow(r: StudentRecord): string[] {
 
 export async function createStudent(input: StudentInput): Promise<StudentRecord> {
   await ready();
-  const now = new Date().toISOString();
+  const now = nowIST();
   const record: StudentRecord = {
     id: crypto.randomUUID(), name: input.name, email: input.email,
     phone: input.phone ?? "", year: input.year ?? "",
@@ -126,7 +127,7 @@ export async function updateStudent(id: string, input: Partial<StudentInput>): P
   const found = await findRow(TAB, C.id, id);
   if (!found) return null;
   const existing = toRecord(found.row);
-  const now = new Date().toISOString();
+  const now = nowIST();
   const updated: StudentRecord = {
     ...existing,
     name: input.name ?? existing.name,
@@ -191,7 +192,7 @@ export async function importStudents(inputRows: StudentInput[]): Promise<number>
 // Sheet fields always win; admin-managed fields (skills, status, etc.) are untouched.
 export async function upsertStudentsFromSheet(inputRows: SheetStudentRow[]): Promise<number> {
   await ready();
-  const now = new Date().toISOString();
+  const now = nowIST();
   let count = 0;
   for (const input of inputRows) {
     if (!input.email) continue;
