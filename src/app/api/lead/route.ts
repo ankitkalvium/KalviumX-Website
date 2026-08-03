@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { appendFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import { validateLead, isRateLimited } from "@/lib/lead-validation";
-import { upsertZohoLead } from "@/lib/zoho";
+import { nowIST } from "@/lib/ist-time";
 import { getPostHogClient } from "@/lib/posthog-server";
 import { fetchWithRetry } from "@/lib/fetch-retry";
 import { insertLead } from "@/lib/repo/leads";
@@ -42,25 +42,15 @@ export async function POST(request: Request) {
   }
 
   const { lead } = result;
-  const record = { ...lead, ip, receivedAt: new Date().toISOString() };
+  const record = { ...lead, ip, receivedAt: nowIST() };
 
-  // Primary destination: Zoho CRM (upsert — deduplicates by email, merges tags).
-  const zoho = await upsertZohoLead({
-    ...lead,
-    tags: ["Inbound", "Form-Filled"],
-    status: "Not Contacted",
-  });
-  if (!zoho.ok) {
-    console.error("Zoho lead upsert failed", zoho.error);
-  }
-
-  // Mirror into Postgres so the admin dashboard's "Hiring Interest" view can
-  // list these without a live Zoho API call. Best-effort — Zoho stays the
-  // source of truth for outreach, this is just for internal visibility.
+  // The Leads tab of the Google Sheet is the system of record for inbound
+  // leads. Failures are logged rather than thrown so a transient Sheets error
+  // never shows the visitor an error for a form they filled in correctly.
   try {
-    await insertLead({ ...lead, zohoId: zoho.ok ? zoho.id : null });
+    await insertLead(lead);
   } catch (error: unknown) {
-    console.error("Lead DB insert failed", error);
+    console.error("Lead sheet insert failed", error);
   }
 
   // Optional secondary webhook (Slack/Brevo/etc.) when configured.
@@ -70,7 +60,7 @@ export async function POST(request: Request) {
       const response = await fetchWithRetry(webhookUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...record, type: "lead", zohoId: zoho.ok ? zoho.id : null }),
+        body: JSON.stringify({ ...record, type: "lead" }),
       });
       if (!response.ok) {
         console.error(`Lead webhook failed with status ${response.status}`);
@@ -88,7 +78,7 @@ export async function POST(request: Request) {
       await mkdir(dir, { recursive: true });
       await appendFile(
         path.join(dir, "leads.jsonl"),
-        `${JSON.stringify({ ...record, zohoId: zoho.ok ? zoho.id : null })}\n`,
+        `${JSON.stringify(record)}\n`,
       );
     } catch (error: unknown) {
       console.error("Lead file log error", error);
@@ -104,12 +94,8 @@ export async function POST(request: Request) {
       role: lead.role,
       source: lead.source,
       has_brief: (lead.brief ?? "").trim().length > 0,
-      zoho_ok: zoho.ok,
-      zoho_action: zoho.ok ? zoho.action : null,
     },
   });
 
-  // If Zoho failed but we captured the lead locally/via webhook, still succeed
-  // for the user — we don't want to lose them over a transient CRM error.
   return NextResponse.json({ success: true });
 }

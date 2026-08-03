@@ -1,5 +1,5 @@
 // Retries a fetch once on network failure or 5xx — covers transient blips
-// (DNS hiccup, Apps Script cold start, Zoho rate limit) without building a
+// (DNS hiccup, Apps Script cold start, downstream rate limit) without building a
 // full retry queue. 4xx responses are not retried since a retry won't fix
 // a client error.
 export async function fetchWithRetry(url: string, init: RequestInit): Promise<Response> {

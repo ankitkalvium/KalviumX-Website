@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { upsertZohoLead, verifyCalSignature } from "@/lib/zoho";
+import { verifyCalSignature } from "@/lib/cal-signature";
+import { nowIST } from "@/lib/ist-time";
 import { getPostHogClient } from "@/lib/posthog-server";
 import { fetchWithRetry } from "@/lib/fetch-retry";
 import { getLatestOpportunityForEmail } from "@/lib/repo/opportunities";
@@ -30,67 +31,49 @@ interface CalWebhookBody {
   };
 }
 
-// Each handled trigger maps to a Zoho tag, a Zoho status (status never
-// downgrades — see mergeStatus — so anything other than BOOKING_CREATED
-// passing "Not Contacted"/"Contacted" is safe and only upgrades a lead that
-// somehow skipped the create step), and a sheet eventType/status label for
-// the Apps Script to apply to the existing "Calls Booked" row.
+// Each handled trigger maps to a sheet eventType/status label for the Apps
+// Script to apply to the existing "Calls Booked" row, plus the status stored
+// on the Meetings tab.
 const EVENT_CONFIG: Record<
   string,
-  { zohoTag: string; zohoStatus: string; sheetEventType: string; sheetStatus: string; meetingStatus: MeetingStatus }
+  { sheetEventType: string; sheetStatus: string; meetingStatus: MeetingStatus }
 > = {
   BOOKING_CREATED: {
-    zohoTag: "Booked",
-    zohoStatus: "Appointment Scheduled",
     sheetEventType: "created",
     sheetStatus: "Scheduled",
     meetingStatus: "upcoming",
   },
   BOOKING_CANCELLED: {
-    zohoTag: "Booking-Cancelled",
-    zohoStatus: "Not Contacted",
     sheetEventType: "cancelled",
     sheetStatus: "Cancelled",
     meetingStatus: "cancelled",
   },
   BOOKING_RESCHEDULED: {
-    zohoTag: "Booking-Rescheduled",
-    zohoStatus: "Not Contacted",
     sheetEventType: "rescheduled",
     sheetStatus: "Rescheduled",
     meetingStatus: "rescheduled",
   },
   BOOKING_NO_SHOW_UPDATED: {
-    zohoTag: "No-Show",
-    zohoStatus: "Not Contacted",
     sheetEventType: "no_show",
     sheetStatus: "No-Show",
     meetingStatus: "no_show",
   },
   MEETING_STARTED: {
-    zohoTag: "Meeting-Started",
-    zohoStatus: "Not Contacted",
     sheetEventType: "meeting_started",
     sheetStatus: "Meeting Started",
     meetingStatus: "upcoming",
   },
   MEETING_ENDED: {
-    zohoTag: "Meeting-Completed",
-    zohoStatus: "Contacted",
     sheetEventType: "meeting_ended",
     sheetStatus: "Completed",
     meetingStatus: "completed",
   },
   AFTER_HOSTS_DIDNT_JOIN: {
-    zohoTag: "Host-No-Show",
-    zohoStatus: "Not Contacted",
     sheetEventType: "host_no_show",
     sheetStatus: "Host No-Show",
     meetingStatus: "no_show",
   },
   AFTER_GUESTS_DIDNT_JOIN: {
-    zohoTag: "Guest-No-Show",
-    zohoStatus: "Not Contacted",
     sheetEventType: "guest_no_show",
     sheetStatus: "Guest No-Show",
     meetingStatus: "no_show",
@@ -176,36 +159,9 @@ export async function POST(request: Request) {
     .filter(Boolean)
     .join("\n");
 
-  // Zoho's Description field follows the rule: only update it when this
-  // booking actually specifies a role. If no role was given, leave
-  // Description alone — whatever the JD form (or an earlier Cal booking
-  // with a role) already set stays as-is. upsertZohoLead only overwrites
-  // Description when `brief` is truthy, so an empty string here is a no-op.
-  const zohoDescription = roles
-    ? [`Exploring Candidates For: ${roles}`, `Scheduled: ${startTime}`, `Booking ID: ${bookingUid}`]
-        .filter(Boolean)
-        .join("\n")
-    : "";
-
-  const zoho = await upsertZohoLead({
-    firstName,
-    lastName,
-    email,
-    company,
-    role: roles || undefined,
-    brief: zohoDescription,
-    source: "Cal - Let's Talk",
-    tags: ["Inbound", config.zohoTag],
-    status: config.zohoStatus,
-  });
-
-  if (!zoho.ok) {
-    console.error("Cal webhook: Zoho upsert failed", zoho.error);
-  }
-
-  // Mirrors every site-wide Cal.com booking into the admin Meetings tracker,
-  // matched to an Inbound by email if one exists (best-effort, no error if
-  // the table write fails — Zoho/sheet above are the systems of record).
+  // Mirrors every site-wide Cal.com booking into the Meetings tab, matched to
+  // an inbound by email if one exists. Best-effort: a failure here is logged
+  // rather than thrown, so Cal.com still gets its 200 and does not retry.
   try {
     const inbound = await getLatestOpportunityForEmail(email);
     await upsertMeeting({
@@ -245,8 +201,7 @@ export async function POST(request: Request) {
           startTime,
           brief: sheetNotes,
           source: "Cal - Let's Talk",
-          receivedAt: new Date().toISOString(),
-          zohoId: zoho.ok ? zoho.id : null,
+          receivedAt: nowIST(),
         }),
       });
       if (!response.ok) {
@@ -260,11 +215,9 @@ export async function POST(request: Request) {
   const posthog = getPostHogClient();
   posthog.capture({
     distinctId: email,
-    event: "cal_booking_crm_upsert",
+    event: "cal_booking_received",
     properties: {
       trigger_event: triggerEvent,
-      zoho_ok: zoho.ok,
-      zoho_action: zoho.ok ? zoho.action : null,
       booking_uid: bookingUid,
     },
   });

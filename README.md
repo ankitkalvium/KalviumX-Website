@@ -2,7 +2,7 @@
 
 The marketing and operations website for **KalviumX** -- enterprise engineering intern hiring from Kalvium's work-integrated B.Tech ecosystem.
 
-Companies share a JD, get a pre-assessed, mentor-managed intern shortlist in days. The site handles discovery, pilot intake, and CRM push to Zoho. All captured data lands in a Google Sheet, which the team works from directly.
+Companies share a JD, get a pre-assessed, mentor-managed intern shortlist in days. The site handles discovery and pilot intake. All captured data lands in a Google Sheet, which the team works from directly.
 
 **Live:** [kalvium-x-website.vercel.app](https://kalvium-x-website.vercel.app)
 
@@ -17,7 +17,6 @@ Companies share a JD, get a pre-assessed, mentor-managed intern shortlist in day
 | Styling | Tailwind CSS v4 |
 | Data storage | Google Sheets (one tab per table, via `src/lib/repo/*`) |
 | Blog | Sheets-backed posts (`src/lib/repo/posts.ts`). Currently disabled, see `src/lib/blog-enabled.ts` |
-| CRM | Zoho CRM (India DC) via REST API |
 | Analytics | PostHog |
 | Scheduling | Cal.com embed |
 | Hosting | Vercel (auto-deploy on push to `main`) |
@@ -40,7 +39,7 @@ src/
     data.ts              Nav links and role data
     css-scope.ts         PostCSS selector scoping for imported HTML blog posts
     html-to-post.ts      HTML parsing and SEO extraction for blog imports
-    zoho.ts              Zoho CRM API client (lead upsert with dedup)
+    cal-signature.ts     HMAC verification for Cal.com webhooks
     lead-validation.ts   Email validation, bot detection, rate limiting
     repo/                Google Sheets-backed data layer -- one file per table
       _sheets.ts         Shared Sheets API client (JWT auth, read/write/ensureTab)
@@ -59,7 +58,6 @@ scripts/                 Google Apps Script for student sheet sync, smoke tests
 
 - Node.js 20+
 - A Google Cloud service account with Sheets API access, and a Google Sheet shared with it (Editor role)
-- Zoho CRM account with API access
 
 ### Install
 
@@ -81,7 +79,7 @@ Key variables:
 |---|---|---|
 | `GOOGLE_SHEETS_SPREADSHEET_ID` | Yes | The spreadsheet every `src/lib/repo/*` module reads/writes |
 | `GOOGLE_SERVICE_ACCOUNT_JSON` | Yes | Service account credentials (JSON), Editor access on that spreadsheet |
-| `ZOHO_CLIENT_ID` / `ZOHO_CLIENT_SECRET` / `ZOHO_REFRESH_TOKEN` | Yes | CRM lead push |
+| `NEXT_PUBLIC_SITE_URL` | Yes | Public origin for canonical tags, OG, sitemap, robots |
 | `GEMINI_API_KEY` | Yes | Ticker pipeline |
 | `CAL_WEBHOOK_SECRET` | Recommended | Cal.com booking webhook verification |
 | `CRON_SECRET` | Recommended | Protects cron endpoint from public calls |
@@ -104,7 +102,7 @@ Open [http://localhost:3000](http://localhost:3000).
 
 - `/start-a-pilot` -- public JD intake form
 - Validated with free-email-domain block, honeypot, and IP rate limiting
-- Pushed to Zoho CRM as a Lead with dedup (search-then-upsert)
+- Written to the `Leads` tab of the Google Sheet
 - Transactional confirmation email via Brevo
 
 ### Blog
@@ -177,6 +175,6 @@ See [DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md) for the full visual language referenc
 ## Team
 
 Built and maintained by the KalviumX team.
-For access to the Vercel project, Google Sheet, or Zoho API credentials, contact Ankit Singh (`ankit.singh@kalvium.com`).
+For access to the Vercel project or the Google Sheet, contact Ankit Singh (`ankit.singh@kalvium.com`).
 
 **GitHub org:** [github.com/Kalvi-Education/kalviumx](https://github.com/Kalvi-Education/kalviumx)
