@@ -14,6 +14,25 @@ import type {
 
 const CAL_LINK = "ankitkalvi/30min";
 const STORAGE_KEY = "kal-ai-conversation-id";
+// Opportunity IDs the visitor has explicitly said "not me" to. Both the
+// localStorage lookup and the IP-based silent resume (see the two fetches
+// below) skip anything in this list, so declining a resumed session sticks
+// even though the server would otherwise keep offering the same record back
+// for up to 14 days (see getLatestOpportunityForIp).
+const DISMISSED_KEY = "kal-ai-dismissed-ids";
+
+function getDismissedIds(): string[] {
+  try {
+    return JSON.parse(window.localStorage.getItem(DISMISSED_KEY) ?? "[]");
+  } catch {
+    return [];
+  }
+}
+
+function dismissOpportunity(id: string) {
+  const next = Array.from(new Set([...getDismissedIds(), id]));
+  window.localStorage.setItem(DISMISSED_KEY, JSON.stringify(next));
+}
 
 const ROLE_OPTIONS = [
   "Frontend",
@@ -187,34 +206,6 @@ export default function KalChatWidget() {
     setBooking(opportunity.booking);
     setStage(stageFromOpportunity(opportunity));
   }
-
-  useEffect(() => {
-    const savedId = window.localStorage.getItem(STORAGE_KEY);
-    if (savedId) {
-      fetch(`/api/opportunity-intake/${savedId}`)
-        .then((response) => (response.ok ? response.json() : null))
-        .then((result) => {
-          const opportunity = result?.opportunity as OpportunityRecord | undefined;
-          if (!opportunity) {
-            window.localStorage.removeItem(STORAGE_KEY);
-            return;
-          }
-          loadOpportunity(opportunity);
-        })
-        .catch(() => {});
-      return;
-    }
-    // No local record — silently check whether this IP already started a
-    // conversation recently (e.g. cleared storage, different browser on the
-    // same network) so we can skip asking for contact info again.
-    fetch("/api/opportunity-intake")
-      .then((response) => (response.ok ? response.json() : null))
-      .then((result) => {
-        const opportunity = result?.opportunity as OpportunityRecord | undefined;
-        if (opportunity) loadOpportunity(opportunity);
-      })
-      .catch(() => {});
-  }, []);
 
   useEffect(() => {
     if (!["confirmed", "booked"].includes(stage) || bookingListenerReady.current) return;
@@ -600,6 +591,16 @@ export default function KalChatWidget() {
                         Use this company
                       </button>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (opportunityId) dismissOpportunity(opportunityId);
+                        reset();
+                      }}
+                      className="mt-4 text-xs font-bold text-muted hover:text-ink"
+                    >
+                      Not you? Start a new conversation
+                    </button>
                   </div>
                 ) : null}
 
