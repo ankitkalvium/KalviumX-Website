@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getAdminEmail } from "@/auth";
+import { BLOG_ENABLED } from "@/lib/blog-enabled";
 import FullPageHtmlRenderer from "@/components/blog/FullPageHtmlRenderer";
 import SimpleBodyRenderer from "@/components/blog/SimpleBodyRenderer";
 import Button from "@/components/ui/Button";
@@ -47,19 +47,12 @@ export async function generateMetadata({ params }: BlogPostPageProps): Promise<M
 }
 
 export default async function BlogPostPage({ params }: BlogPostPageProps) {
+  if (!BLOG_ENABLED) notFound();
+
   const { slug } = await params;
   const post = await getPostBySlug(slug);
   if (!post) notFound();
 
-  // The whole blog is hidden from the public while the rebuild is in
-  // progress (see src/app/blog/page.tsx and src/lib/data.ts) — only a
-  // signed-in admin can preview any post, published or draft, via its
-  // real URL.
-  const adminEmail = await getAdminEmail();
-  if (!adminEmail) notFound();
-
-  // Drafts get an extra visible banner below even for the admin previewing
-  // them, so it's obvious this isn't the live version yet.
   const isDraft = post.published === false;
 
   const articleSchema = {
