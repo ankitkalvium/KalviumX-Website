@@ -567,7 +567,7 @@ export const testimonials: Testimonial[] = [
       "Kalvium's talent consistently translates learning into execution, with meaningful contributions early on, and the confidence to navigate hard problems.",
     name: "Amar Prabhu",
     title: "CTO, Rupeek",
-    image: "https://x.kalvium.com/wp-content/uploads/2026/03/Amar-Prabhu-k.webp",
+    image: "/images/testimonials/amar-prabhu.png",
   },
   {
     persona: "Enterprise / CCO",
@@ -576,7 +576,7 @@ export const testimonials: Testimonial[] = [
       "By prioritizing real-world development practice over language-centric learning, Kalvium delivers talent that transitions seamlessly into production teams.",
     name: "Sarv Saravanan",
     title: "CCO, Commvault",
-    image: "https://x.kalvium.com/wp-content/uploads/2026/03/sarv.jpg",
+    image: "/images/testimonials/sarv-saravanan.png",
   },
   {
     persona: "Founder / Operator",
@@ -585,7 +585,7 @@ export const testimonials: Testimonial[] = [
       "Kalvium's approach to the bachelor's degree is genuinely disruptive. Traditional universities should be taking notes.",
     name: "Shiv Deepak",
     title: "Ex-Founder, Aeroh",
-    image: "https://x.kalvium.com/wp-content/uploads/2026/03/shiv.jpg",
+    image: "/images/testimonials/shiv-deepak.png",
   },
 ];
 
