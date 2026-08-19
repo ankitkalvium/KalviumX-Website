@@ -1,12 +1,13 @@
-// Single switch for the public blog while it is being rebuilt.
+// Single switch for the public blog.
 //
 // While false: /blog and /blog/[slug] return 404, the nav link is hidden
 // (see navLinks in src/lib/data.ts) and blog URLs stay out of the sitemap.
-// Posts themselves are untouched in the Posts tab of the Google Sheet.
 //
-// To bring the blog back: flip this to true, re-add the Blog entry to
-// navLinks, and re-add the /blog paths to src/app/sitemap.ts.
+// Re-enabled 2026-08-19 with the filesystem backend (content/blog/*.md,
+// see src/lib/repo/posts.ts). To take the blog down again: flip this to
+// false, remove the Blog entry from navLinks, and remove the /blog paths
+// from src/app/sitemap.ts.
 //
-// Typed as boolean rather than inferred as the literal `false` so the code
-// guarded by it stays reachable for type-checking.
-export const BLOG_ENABLED: boolean = false;
+// Typed as boolean rather than inferred as a literal so the code guarded
+// by it stays reachable for type-checking.
+export const BLOG_ENABLED: boolean = true;

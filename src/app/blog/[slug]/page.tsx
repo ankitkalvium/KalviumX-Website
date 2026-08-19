@@ -6,6 +6,7 @@ import { BLOG_ENABLED } from "@/lib/blog-enabled";
 import FullPageHtmlRenderer from "@/components/blog/FullPageHtmlRenderer";
 import SimpleBodyRenderer from "@/components/blog/SimpleBodyRenderer";
 import Button from "@/components/ui/Button";
+import { getAuthorByName } from "@/lib/authors";
 import { scopeCss } from "@/lib/css-scope";
 import { getPostBySlug, getPostSlugs } from "@/lib/repo/posts";
 import { SITE_URL } from "@/lib/site-url";
@@ -52,13 +53,16 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
   if (!post) notFound();
 
   const isDraft = post.published === false;
+  const author = getAuthorByName(post.authorName);
 
   const articleSchema = {
     "@context": "https://schema.org",
     "@type": "Article",
     headline: post.title,
     description: post.excerpt,
-    author: { "@type": "Organization", name: post.authorName || "KalviumX", url: SITE_URL },
+    author: author
+      ? { "@type": "Person", name: author.name, jobTitle: author.title, sameAs: [author.linkedin], url: SITE_URL }
+      : { "@type": "Organization", name: post.authorName || "KalviumX", url: SITE_URL },
     publisher: { "@type": "Organization", name: "KalviumX", url: SITE_URL },
     datePublished: post.publishedAt,
     url: `${SITE_URL}/blog/${slug}`,
@@ -142,6 +146,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
           <p className="mt-5 text-sm font-bold text-[#777]">
             {new Intl.DateTimeFormat("en-IN", { dateStyle: "long" }).format(new Date(post.publishedAt))}
             {post.authorName ? ` · ${post.authorName}` : ""}
+            {author ? `, ${author.title}` : ""}
           </p>
         </div>
       </section>

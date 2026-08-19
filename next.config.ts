@@ -9,6 +9,15 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "x.kalvium.com", pathname: "/**" },
     ],
   },
+  // The blog reads content/blog/*.md from the filesystem at request time
+  // (ISR revalidate). Without this, Vercel's output tracing would omit the
+  // markdown files from the serverless bundle and runtime reads would find
+  // an empty directory.
+  outputFileTracingIncludes: {
+    "/blog": ["./content/blog/**/*"],
+    "/blog/[slug]": ["./content/blog/**/*"],
+    "/sitemap.xml": ["./content/blog/**/*"],
+  },
   async rewrites() {
     return [
       {

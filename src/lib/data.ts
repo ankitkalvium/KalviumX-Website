@@ -314,6 +314,7 @@ export const navLinks = [
   { href: "/for-companies", label: "For Companies" },
   { href: "/case-studies", label: "Results" },
   { href: "/commercials", label: "Pricing" },
+  { href: "/blog", label: "Blog" },
 ];
 
 // Fixed role options for the lead form dropdown — keeps CRM data clean and typo-free.
