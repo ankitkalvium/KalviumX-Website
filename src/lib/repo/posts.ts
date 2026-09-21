@@ -1,5 +1,21 @@
-import { appendRow, deleteRowsByColValue, ensureTab, findRow, readAllRows, updateRow } from "./_sheets";
+import fs from "node:fs/promises";
+import path from "node:path";
 import { nowIST } from "@/lib/ist-time";
+import { parsePostMarkdown } from "@/lib/markdown-post";
+
+// Blog posts, backed by markdown files in content/blog/*.md (filename = slug).
+//
+// This replaces the previous Google Sheets backend ("Posts" tab) with
+// in-repo files: git is the source of truth, publishing is a commit, and
+// rollback is a revert. The read interface is unchanged — getAllPosts /
+// getPostSlugs / getPostBySlug keep their exact signatures and semantics,
+// so every consumer (blog pages, sitemap) is untouched.
+//
+// The old Sheets write path (upsertPost, getAllPostsForAdmin, getPostById,
+// deletePost) had no callers anywhere in src/ and could not work against a
+// read-only deployment filesystem, so it was removed rather than ported.
+// Leads/students/meetings/opportunities still live in the Sheet via
+// lib/repo/_sheets.ts — only posts moved.
 
 export interface SimpleBlock {
   type: "h2" | "h3" | "p" | "blockquote" | "bullet-list" | "number-list";
@@ -26,8 +42,8 @@ export interface PostRecord {
   seoDescription: string;
   canonicalUrl: string;
   // A complete standalone HTML document (own styling/layout) that replaces
-  // the standard title/date/cover chrome entirely — used by the HTML
-  // importer. Empty for posts that use the structured `body` blocks instead.
+  // the standard title/date/cover chrome entirely — kept for PostRecord
+  // compatibility with FullPageHtmlRenderer; always empty for markdown posts.
   fullPageHtml: string;
   useBrandStyling: boolean;
   customStyles: string;
@@ -37,74 +53,43 @@ export interface PostRecord {
   updatedAt: string;
 }
 
-const TAB = "Posts";
-const HEADERS = [
-  "id", "slug", "title", "excerpt", "author_name", "published_at", "published",
-  "cover_image_url", "og_image_url", "seo_title", "seo_description", "canonical_url",
-  "full_page_html", "use_brand_styling", "custom_styles", "scripts", "body",
-  "created_at", "updated_at",
-];
+const CONTENT_DIR = path.join(process.cwd(), "content", "blog");
 
-const C = {
-  id: 0, slug: 1, title: 2, excerpt: 3, authorName: 4, publishedAt: 5, published: 6,
-  coverImageUrl: 7, ogImageUrl: 8, seoTitle: 9, seoDescription: 10, canonicalUrl: 11,
-  fullPageHtml: 12, useBrandStyling: 13, customStyles: 14, scripts: 15, body: 16,
-  createdAt: 17, updatedAt: 18,
-} as const;
+// Filenames are slugs; anything outside this alphabet is rejected before it
+// can touch the filesystem (also blocks path traversal via crafted URLs).
+const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-let tabReady: Promise<void> | null = null;
-function ready() {
-  if (!tabReady) tabReady = ensureTab(TAB, HEADERS).catch((e) => { tabReady = null; throw e; });
-  return tabReady;
+async function readPost(slug: string): Promise<PostRecord | null> {
+  try {
+    const raw = await fs.readFile(path.join(CONTENT_DIR, `${slug}.md`), "utf8");
+    return parsePostMarkdown(raw, slug);
+  } catch {
+    return null;
+  }
 }
 
-function parseJson<T>(str: string, fallback: T): T {
-  try { return str ? JSON.parse(str) : fallback; } catch { return fallback; }
-}
-
-function toRecord(row: string[]): PostRecord {
-  return {
-    id: row[C.id] ?? "",
-    slug: row[C.slug] ?? "",
-    title: row[C.title] ?? "",
-    excerpt: row[C.excerpt] ?? "",
-    authorName: row[C.authorName] || "KalviumX Team",
-    publishedAt: row[C.publishedAt] ?? "",
-    published: row[C.published] === "true",
-    coverImageUrl: row[C.coverImageUrl] ?? "",
-    ogImageUrl: row[C.ogImageUrl] ?? "",
-    seoTitle: row[C.seoTitle] ?? "",
-    seoDescription: row[C.seoDescription] ?? "",
-    canonicalUrl: row[C.canonicalUrl] ?? "",
-    fullPageHtml: row[C.fullPageHtml] ?? "",
-    useBrandStyling: row[C.useBrandStyling] === "true",
-    customStyles: row[C.customStyles] ?? "",
-    scripts: parseJson<ExtractedScript[]>(row[C.scripts] ?? "", []),
-    body: parseJson<SimpleBlock[]>(row[C.body] ?? "", []),
-    createdAt: row[C.createdAt] ?? "",
-    updatedAt: row[C.updatedAt] ?? "",
-  };
-}
-
-function toRow(r: PostRecord): string[] {
-  return [
-    r.id, r.slug, r.title, r.excerpt, r.authorName, r.publishedAt, String(r.published),
-    r.coverImageUrl, r.ogImageUrl, r.seoTitle, r.seoDescription, r.canonicalUrl,
-    r.fullPageHtml, String(r.useBrandStyling), r.customStyles,
-    JSON.stringify(r.scripts), JSON.stringify(r.body),
-    r.createdAt, r.updatedAt,
-  ];
+async function readAllPosts(): Promise<PostRecord[]> {
+  let files: string[];
+  try {
+    files = await fs.readdir(CONTENT_DIR);
+  } catch {
+    return [];
+  }
+  const posts = await Promise.all(
+    files
+      .filter((f) => f.endsWith(".md"))
+      .map((f) => readPost(f.replace(/\.md$/, ""))),
+  );
+  return posts.filter((p): p is PostRecord => p !== null);
 }
 
 // Public site — only ever shows posts explicitly marked published and
-// already at/before their publish time.
+// already at/before their publish time (IST wall-clock strings compare
+// chronologically; see src/lib/ist-time.ts).
 export async function getAllPosts(): Promise<PostRecord[]> {
-  await ready();
-  const rows = await readAllRows(TAB);
   const now = nowIST();
-  return rows.slice(1)
-    .filter((r) => r[C.id] && r[C.slug] && r[C.published] === "true" && (r[C.publishedAt] ?? "") <= now)
-    .map(toRecord)
+  return (await readAllPosts())
+    .filter((p) => p.id && p.slug && p.published && p.publishedAt <= now)
     .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
 }
 
@@ -113,64 +98,10 @@ export async function getPostSlugs(): Promise<string[]> {
   return posts.map((p) => p.slug);
 }
 
-// Unfiltered — used by the public /blog/[slug] route too, which separately
-// gates unpublished posts behind an admin-session check.
+// Unfiltered — the public /blog/[slug] route renders unpublished posts as
+// draft previews (amber banner) at their direct URL; they stay out of the
+// listing and sitemap via getAllPosts above.
 export async function getPostBySlug(slug: string): Promise<PostRecord | null> {
-  await ready();
-  const found = await findRow(TAB, C.slug, slug);
-  return found ? toRecord(found.row) : null;
-}
-
-export async function getPostById(id: string): Promise<PostRecord | null> {
-  await ready();
-  const found = await findRow(TAB, C.id, id);
-  return found ? toRecord(found.row) : null;
-}
-
-// Admin-only — every post regardless of published status, newest edited first.
-export async function getAllPostsForAdmin(): Promise<PostRecord[]> {
-  await ready();
-  const rows = await readAllRows(TAB);
-  return rows.slice(1).filter((r) => r[C.id]).map(toRecord)
-    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-}
-
-export async function upsertPost(input: {
-  id: string; slug: string; title: string; excerpt: string; authorName: string;
-  publishedAt: string; published: boolean; coverImageUrl?: string; ogImageUrl?: string;
-  seoTitle?: string; seoDescription?: string; canonicalUrl?: string;
-  fullPageHtml?: string; useBrandStyling?: boolean; customStyles?: string;
-  scripts?: ExtractedScript[]; body?: SimpleBlock[];
-}): Promise<PostRecord> {
-  await ready();
-  const now = nowIST();
-  const found = await findRow(TAB, C.id, input.id);
-  const record: PostRecord = {
-    id: input.id, slug: input.slug, title: input.title, excerpt: input.excerpt,
-    authorName: input.authorName, publishedAt: input.publishedAt, published: input.published,
-    coverImageUrl: input.coverImageUrl ?? "", ogImageUrl: input.ogImageUrl ?? "",
-    seoTitle: input.seoTitle ?? "", seoDescription: input.seoDescription ?? "",
-    canonicalUrl: input.canonicalUrl ?? "", fullPageHtml: input.fullPageHtml ?? "",
-    useBrandStyling: input.useBrandStyling ?? false, customStyles: input.customStyles ?? "",
-    scripts: input.scripts ?? [], body: input.body ?? [],
-    createdAt: found ? toRecord(found.row).createdAt : now,
-    updatedAt: now,
-  };
-  if (found) await updateRow(TAB, found.rowNum, toRow(record));
-  else await appendRow(TAB, toRow(record));
-  return record;
-}
-
-export async function updatePostPublished(id: string, published: boolean): Promise<PostRecord | null> {
-  await ready();
-  const found = await findRow(TAB, C.id, id);
-  if (!found) return null;
-  const updated = { ...toRecord(found.row), published, updatedAt: nowIST() };
-  await updateRow(TAB, found.rowNum, toRow(updated));
-  return updated;
-}
-
-export async function deletePost(id: string): Promise<boolean> {
-  await ready();
-  return (await deleteRowsByColValue(TAB, C.id, [id])) > 0;
+  if (!SLUG_RE.test(slug)) return null;
+  return readPost(slug);
 }

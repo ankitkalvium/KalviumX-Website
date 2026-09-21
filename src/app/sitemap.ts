@@ -7,8 +7,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { path: "", priority: 1.0 },
     { path: "/roles", priority: 0.9 },
     { path: "/case-studies", priority: 0.9 },
-    // /blog intentionally omitted — hidden from the public while the blog
-    // rebuild is in progress (see src/app/blog/page.tsx).
     { path: "/deployment-model", priority: 0.8 },
     { path: "/for-gccs", priority: 0.8 },
     { path: "/commercials", priority: 0.8 },
@@ -35,5 +33,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.85,
   }));
 
+  // Blog URLs stay out while BLOG_ENABLED is false, otherwise the sitemap
+  // would advertise pages that return 404.
   return [...staticPages, ...rolePages, ...caseStudyPages];
 }
